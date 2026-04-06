@@ -1,0 +1,39 @@
+{
+    "name": "scheduler-report/laravel-scheduler-dashboard",
+    "description": "Scheduler dashboard for Laravel: task list, next run, last run, run now, Bootstrap or Tailwind.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Scheduler Report"
+        }
+    ],
+    "require": {
+        "php": "^8.1",
+        "illuminate/cache": "^10.0|^11.0",
+        "illuminate/console": "^10.0|^11.0",
+        "illuminate/contracts": "^10.0|^11.0",
+        "illuminate/events": "^10.0|^11.0",
+        "illuminate/http": "^10.0|^11.0",
+        "illuminate/routing": "^10.0|^11.0",
+        "illuminate/support": "^10.0|^11.0",
+        "illuminate/view": "^10.0|^11.0",
+        "dragonmantank/cron-expression": "^3.3",
+        "nesbot/carbon": "^2.62|^3.0",
+        "symfony/process": "^6.0|^7.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "SchedulerReport\\LaravelSchedulerDashboard\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "SchedulerReport\\LaravelSchedulerDashboard\\SchedulerReportServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
