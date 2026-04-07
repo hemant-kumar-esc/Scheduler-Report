@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use SchedulerReport\LaravelSchedulerDashboard\Console\InspectScheduleCommand;
+use SchedulerReport\LaravelSchedulerDashboard\Console\RunTaskCommand;
 use SchedulerReport\LaravelSchedulerDashboard\Http\Controllers\DashboardController;
 use SchedulerReport\LaravelSchedulerDashboard\Http\Controllers\RunTaskController;
 use SchedulerReport\LaravelSchedulerDashboard\Listeners\RecordScheduledTaskLifecycle;
@@ -60,6 +61,7 @@ class SchedulerReportServiceProvider extends ServiceProvider
 
         $this->commands([
             InspectScheduleCommand::class,
+            RunTaskCommand::class,
         ]);
 
         Event::listen(ScheduledTaskStarting::class, function (ScheduledTaskStarting $e) {

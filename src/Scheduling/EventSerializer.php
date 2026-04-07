@@ -54,8 +54,9 @@ class EventSerializer
 
         $expression = $event->expression;
         $next = self::nextDueDate($event, $expression, $displayTimezone);
-        $runnable = self::isArtisanRunnable($event);
-        $artisanInvocation = $runnable ? self::extractArtisanInvocation($event) : null;
+
+        $rawCommand = ($event instanceof CallbackEvent) ? null : trim((string) ($event->command ?? ''));
+        $runnable = $rawCommand !== null && $rawCommand !== '';
 
         $row = [
             'id' => TaskIdentity::fromEvent($event),
@@ -69,7 +70,7 @@ class EventSerializer
             'repeat_seconds' => $event->isRepeatable() ? $event->repeatSeconds : null,
             'environments' => $event->environments,
             'runnable' => $runnable,
-            'artisan_invocation' => $artisanInvocation,
+            'raw_command' => $rawCommand,
             'event_timezone' => $event->timezone ?? config('app.timezone'),
         ];
 
@@ -105,36 +106,6 @@ class EventSerializer
         return $now
             ->endOfSecond()
             ->ceilSeconds($event->repeatSeconds);
-    }
-
-    protected static function isArtisanRunnable(Event $event): bool
-    {
-        if ($event instanceof CallbackEvent) {
-            return false;
-        }
-
-        $command = trim((string) ($event->command ?? ''));
-
-        return $command !== '' && str_contains(strtolower($command), 'artisan');
-    }
-
-    protected static function extractArtisanInvocation(Event $event): ?string
-    {
-        $raw = trim((string) ($event->command ?? ''));
-
-        if ($raw === '') {
-            return null;
-        }
-
-        if (method_exists($event, 'normalizeCommand')) {
-            $raw = $event->normalizeCommand($raw);
-        }
-
-        if (preg_match('/artisan\s+(.+)/i', $raw, $m)) {
-            return trim($m[1], " \t\n\r\0\x0B\"'");
-        }
-
-        return null;
     }
 
     protected static function closureLocation(CallbackEvent $event): string

@@ -4,12 +4,11 @@ namespace SchedulerReport\LaravelSchedulerDashboard\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use SchedulerReport\LaravelSchedulerDashboard\ScheduleInspector;
-use Symfony\Component\Process\Process;
+use Illuminate\Support\Facades\Artisan;
 
 class RunTaskController extends Controller
 {
-    public function __invoke(Request $request, ScheduleInspector $inspector)
+    public function __invoke(Request $request)
     {
         $config = config('scheduler-report.run_now');
 
@@ -23,97 +22,31 @@ class RunTaskController extends Controller
         }
 
         $validated = $request->validate([
-            'task_id' => ['required', 'string'],
+            'task_id' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/'],
         ]);
 
-        $task = $inspector->findTask($validated['task_id']);
+        $exitCode = Artisan::call('scheduler-report:run-task', [
+            'task_id' => $validated['task_id'],
+        ]);
 
-        if ($task === null) {
-            abort(404, 'Task not found.');
-        }
+        $output = trim(Artisan::output());
 
-        if (empty($task['runnable']) || empty($task['artisan_invocation'])) {
-            abort(422, 'This task cannot be run from the dashboard.');
-        }
-
-        $invocation = trim((string) $task['artisan_invocation']);
-
-        $process = new Process(
-            array_merge([PHP_BINARY, base_path('artisan')], $this->tokenizeInvocation($invocation)),
-            base_path(),
-            null,
-            null,
-        );
-
-        if (method_exists($process, 'disableTimeout')) {
-            $process->disableTimeout();
-        }
-
-        $process->run();
-
-        $code = (int) $process->getExitCode();
-        $message = trim($process->getOutput()."\n".$process->getErrorOutput());
-        if ($message === '') {
-            $message = 'Finished with exit code '.$code.'.';
+        if ($output === '') {
+            $output = $exitCode === 0
+                ? 'Task completed successfully.'
+                : 'Task failed with exit code '.$exitCode.'.';
         }
 
         if ($request->wantsJson()) {
             return response()->json([
-                'exit_code' => $code,
-                'message' => $message,
+                'exit_code' => $exitCode,
+                'message' => $output,
             ]);
         }
 
         return redirect()
             ->route('scheduler-report.index')
-            ->with('scheduler_report_status', $code === 0 ? 'ok' : 'error')
-            ->with('scheduler_report_message', $message);
-    }
-
-    /**
-     * @return list<string>
-     */
-    protected function tokenizeInvocation(string $line): array
-    {
-        $tokens = [];
-        $len = strlen($line);
-        $i = 0;
-
-        while ($i < $len) {
-            while ($i < $len && ctype_space($line[$i])) {
-                $i++;
-            }
-
-            if ($i >= $len) {
-                break;
-            }
-
-            if ($line[$i] === '"') {
-                $i++;
-                $buf = '';
-                while ($i < $len && $line[$i] !== '"') {
-                    if ($line[$i] === '\\' && $i + 1 < $len) {
-                        $i++;
-                    }
-                    $buf .= $line[$i];
-                    $i++;
-                }
-                if ($i < $len && $line[$i] === '"') {
-                    $i++;
-                }
-                $tokens[] = $buf;
-
-                continue;
-            }
-
-            $start = $i;
-            while ($i < $len && ! ctype_space($line[$i])) {
-                $i++;
-            }
-
-            $tokens[] = substr($line, $start, $i - $start);
-        }
-
-        return $tokens;
+            ->with('scheduler_report_status', $exitCode === 0 ? 'ok' : 'error')
+            ->with('scheduler_report_message', $output);
     }
 }
