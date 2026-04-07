@@ -2,74 +2,41 @@
 
 namespace SchedulerReport\LaravelSchedulerDashboard\Support;
 
-use Illuminate\Contracts\Cache\Repository as CacheRepository;
-use Illuminate\Support\Facades\Cache;
+use SchedulerReport\LaravelSchedulerDashboard\Models\TaskRun;
 use Throwable;
 
 class TaskStateStore
 {
-    public function __construct(
-        protected string $prefix,
-        protected ?string $storeName,
-        protected int $ttlSeconds
-    ) {}
-
-    protected function cache(): CacheRepository
-    {
-        return $this->storeName
-            ? Cache::store($this->storeName)
-            : Cache::store();
-    }
-
-    public function key(string $taskId, string $suffix): string
-    {
-        return $this->prefix.':'.$taskId.':'.$suffix;
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    public function putTaskMeta(string $taskId, array $data): void
+    public function markStarting(string $taskId, ?string $command = null): void
     {
         try {
-            $this->cache()->put(
-                $this->key($taskId, 'meta'),
-                $data,
-                $this->ttlSeconds
+            TaskRun::updateOrCreate(
+                ['task_id' => $taskId],
+                [
+                    'command' => $command,
+                    'started_at' => microtime(true),
+                    'status' => 'running',
+                ]
             );
         } catch (Throwable) {
         }
     }
 
-    /**
-     * @return array<string, mixed>|null
-     */
-    public function getTaskMeta(string $taskId): ?array
-    {
-        try {
-            return $this->cache()->get($this->key($taskId, 'meta'));
-        } catch (Throwable) {
-            return null;
-        }
-    }
-
-    public function markStarting(string $taskId): void
-    {
-        $meta = $this->getTaskMeta($taskId) ?? [];
-        $meta['started_at'] = microtime(true);
-        $meta['status'] = 'running';
-        $this->putTaskMeta($taskId, $meta);
-    }
-
     public function markFinished(string $taskId, float $runtimeSeconds, bool $failed = false, ?string $error = null): void
     {
-        $meta = $this->getTaskMeta($taskId) ?? [];
-        unset($meta['started_at']);
-        $meta['last_run_at'] = now()->toIso8601String();
-        $meta['last_duration_ms'] = (int) round($runtimeSeconds * 1000);
-        $meta['status'] = $failed ? 'failed' : 'ok';
-        $meta['last_error'] = $error;
-        $this->putTaskMeta($taskId, $meta);
+        try {
+            TaskRun::updateOrCreate(
+                ['task_id' => $taskId],
+                [
+                    'started_at' => null,
+                    'last_run_at' => now(),
+                    'last_duration_ms' => (int) round($runtimeSeconds * 1000),
+                    'status' => $failed ? 'failed' : 'ok',
+                    'last_error' => $error,
+                ]
+            );
+        } catch (Throwable) {
+        }
     }
 
     /**
@@ -78,26 +45,43 @@ class TaskStateStore
      */
     public function decorateTasks(array $tasks): array
     {
+        $ids = array_filter(array_column($tasks, 'id'), 'is_string');
+
+        if ($ids === []) {
+            return $this->withEmptyTracker($tasks);
+        }
+
+        try {
+            $rows = TaskRun::whereIn('task_id', $ids)
+                ->get()
+                ->keyBy('task_id');
+        } catch (Throwable) {
+            return $this->withEmptyTracker($tasks);
+        }
+
         foreach ($tasks as $i => $task) {
             $id = $task['id'] ?? null;
-            if (! is_string($id)) {
-                continue;
+            $row = is_string($id) ? ($rows[$id] ?? null) : null;
+
+            if ($row) {
+                $runningSince = $row->started_at;
+
+                $tasks[$i]['tracker'] = [
+                    'last_run_at' => $row->last_run_at?->toIso8601String(),
+                    'last_duration_ms' => $row->last_duration_ms,
+                    'last_status' => $row->status,
+                    'last_error' => $row->last_error,
+                    'running_since' => is_numeric($runningSince) ? (float) $runningSince : null,
+                ];
+            } else {
+                $tasks[$i]['tracker'] = [
+                    'last_run_at' => null,
+                    'last_duration_ms' => null,
+                    'last_status' => null,
+                    'last_error' => null,
+                    'running_since' => null,
+                ];
             }
-
-            $meta = $this->getTaskMeta($id) ?? [];
-
-            $runningSince = null;
-            if (isset($meta['started_at']) && is_float($meta['started_at'])) {
-                $runningSince = $meta['started_at'];
-            }
-
-            $tasks[$i]['tracker'] = [
-                'last_run_at' => $meta['last_run_at'] ?? null,
-                'last_duration_ms' => $meta['last_duration_ms'] ?? null,
-                'last_status' => $meta['status'] ?? null,
-                'last_error' => $meta['last_error'] ?? null,
-                'running_since' => $runningSince,
-            ];
         }
 
         return $tasks;
@@ -113,13 +97,31 @@ class TaskStateStore
             return;
         }
 
-        $existing = $this->getTaskMeta($id);
-        if ($existing !== null) {
-            return;
+        try {
+            TaskRun::firstOrCreate(
+                ['task_id' => $id],
+                ['command' => $task['command'] ?? '']
+            );
+        } catch (Throwable) {
+        }
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $tasks
+     * @return array<int, array<string, mixed>>
+     */
+    protected function withEmptyTracker(array $tasks): array
+    {
+        foreach ($tasks as $i => $task) {
+            $tasks[$i]['tracker'] = [
+                'last_run_at' => null,
+                'last_duration_ms' => null,
+                'last_status' => null,
+                'last_error' => null,
+                'running_since' => null,
+            ];
         }
 
-        $this->putTaskMeta($id, [
-            'label' => $task['command'] ?? '',
-        ]);
+        return $tasks;
     }
 }

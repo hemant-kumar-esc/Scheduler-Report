@@ -27,7 +27,7 @@
         <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
             <div>
                 <h1 class="h3 mb-1">Scheduler report</h1>
-                <p class="text-muted mb-0">Cron expression, next run, last run, and manual runs for Artisan tasks.</p>
+                <p class="text-muted mb-0">eeeCron expression, next run, last run, and manual runs for Artisan tasks.</p>
             </div>
             <a href="{{ url('/') }}" class="btn btn-outline-secondary btn-sm">Back to site</a>
         </header>
@@ -51,7 +51,7 @@
         <header class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight">Scheduler report</h1>
-                <p class="mt-1 text-sm text-gray-600">Cron expression, next run, last run, and manual runs for Artisan tasks.</p>
+                <p class="mt-1 text-sm text-gray-600">cccCron expression, next run, last run, and manual runs for Artisan tasks.</p>
             </div>
             <a href="{{ url('/') }}" class="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50">Back to site</a>
         </header>

@@ -58,16 +58,5 @@ return [
             : null,
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Cache
-    |--------------------------------------------------------------------------
-    | Stores last run, duration, failures, and "currently running" timestamps.
-    */
-    'cache' => [
-        'store' => env('SCHEDULER_REPORT_CACHE_STORE'),
-        'prefix' => env('SCHEDULER_REPORT_CACHE_PREFIX', 'scheduler_report'),
-        'ttl_seconds' => (int) env('SCHEDULER_REPORT_CACHE_TTL', 86400 * 30),
-    ],
 
 ];

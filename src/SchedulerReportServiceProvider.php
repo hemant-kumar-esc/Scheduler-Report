@@ -22,15 +22,7 @@ class SchedulerReportServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../config/scheduler-report.php', 'scheduler-report');
 
-        $this->app->singleton(TaskStateStore::class, function () {
-            $c = config('scheduler-report.cache');
-
-            return new TaskStateStore(
-                (string) ($c['prefix'] ?? 'scheduler_report'),
-                isset($c['store']) && $c['store'] !== '' ? (string) $c['store'] : null,
-                (int) ($c['ttl_seconds'] ?? 86400 * 30)
-            );
-        });
+        $this->app->singleton(TaskStateStore::class);
 
         $this->app->singleton(ScheduleInspector::class, function ($app) {
             return new ScheduleInspector($app->make(TaskStateStore::class));
@@ -39,6 +31,8 @@ class SchedulerReportServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+
         $this->publishes([
             __DIR__.'/../config/scheduler-report.php' => config_path('scheduler-report.php'),
         ], 'scheduler-report-config');
@@ -46,6 +40,10 @@ class SchedulerReportServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__.'/../resources/views' => resource_path('views/vendor/scheduler-report'),
         ], 'scheduler-report-views');
+
+        $this->publishes([
+            __DIR__.'/../database/migrations' => database_path('migrations'),
+        ], 'scheduler-report-migrations');
 
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'scheduler-report');
 

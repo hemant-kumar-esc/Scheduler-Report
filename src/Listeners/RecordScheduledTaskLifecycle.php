@@ -18,7 +18,10 @@ class RecordScheduledTaskLifecycle
             return;
         }
 
-        $this->store->markStarting(TaskIdentity::fromEvent($event->task));
+        $this->store->markStarting(
+            TaskIdentity::fromEvent($event->task),
+            TaskIdentity::normalizeCommand($event->task)
+        );
     }
 
     public function handleFinished(ScheduledTaskFinished $event): void
