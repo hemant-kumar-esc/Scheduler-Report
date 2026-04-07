@@ -4,6 +4,7 @@ namespace SchedulerReport\LaravelSchedulerDashboard\Support;
 
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 class TaskStateStore
 {
@@ -30,11 +31,14 @@ class TaskStateStore
      */
     public function putTaskMeta(string $taskId, array $data): void
     {
-        $this->cache()->put(
-            $this->key($taskId, 'meta'),
-            $data,
-            $this->ttlSeconds
-        );
+        try {
+            $this->cache()->put(
+                $this->key($taskId, 'meta'),
+                $data,
+                $this->ttlSeconds
+            );
+        } catch (Throwable) {
+        }
     }
 
     /**
@@ -42,7 +46,11 @@ class TaskStateStore
      */
     public function getTaskMeta(string $taskId): ?array
     {
-        return $this->cache()->get($this->key($taskId, 'meta'));
+        try {
+            return $this->cache()->get($this->key($taskId, 'meta'));
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     public function markStarting(string $taskId): void
